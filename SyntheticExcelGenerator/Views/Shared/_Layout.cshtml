@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] | Synthetic Excel Generator</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="mast">
+        <div class="wrap d-flex align-items-center justify-content-between">
+            <a asp-controller="Generator" asp-action="Index" class="brand">
+                <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                Synthetic Excel Generator
+            </a>
+            <span class="environment">Yerel çalışma alanı</span>
+        </div>
+    </header>
+    <main class="wrap">@RenderBody()</main>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

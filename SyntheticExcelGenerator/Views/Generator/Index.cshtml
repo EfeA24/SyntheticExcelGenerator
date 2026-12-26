@@ -1,0 +1,153 @@
+@model GeneratorSettings
+@{
+    ViewData["Title"] = "Sipariş verisi üretimi";
+}
+<form asp-action="Start" method="post" id="settings" data-job="@ViewData["JobId"]" data-base="@Url.Content("~/Generator/")">
+    <div class="intro">
+        <div>
+            <h1>Sipariş verisi üretimi</h1>
+            <p>Excel siparişleri oluşturun, hücre etiketlerini JSON veya Excel olarak kaydedin.</p>
+        </div>
+        <div class="actions">
+            <button class="btn secondary" type="submit" value="preview" id="preview">Tek belge dene</button>
+            <button class="btn primary" type="submit" value="batch" id="start">Boyutu hesapla</button>
+            <button class="btn secondary" type="button" id="cancel" hidden>İptal et</button>
+        </div>
+    </div>
+    <fieldset class="panel destination" id="destination">
+        <div class="outputSettings">
+            <div>
+                <label for="directory">Kayıt klasörü</label>
+                <div class="pathInput">
+                    <input type="text" required class="form-control" id="directory" name="directory" autocomplete="off"
+                           value="@ViewData["Directory"]" placeholder="Klasör seçin veya tam yolunu yazın" />
+                    <button type="button" id="browse" class="btn secondary">Klasör seç</button>
+                </div>
+            </div>
+            <div>
+                <label asp-for="LabelFormat">Etiket biçimi</label>
+                <select asp-for="LabelFormat" class="form-select">
+                    <option value="Json">JSON (.json)</option>
+                    <option value="Excel">Excel (.xlsx)</option>
+                </select>
+            </div>
+        </div>
+        <p>Onayınızdan sonra <b>Exceller</b> ve <b>Etiketler</b> altında <b>train</b>, <b>val</b> ve <b>test</b> klasörleri otomatik oluşturulur.</p>
+    </fieldset>
+    <div role="alert" id="alert" hidden></div>
+    <div class="workspace">
+        <fieldset id="inputs" class="panel">
+            <div class="heading">
+                <h2>Üretim ayarları</h2>
+                <button type="button" class="plain" id="defaults">Varsayılana dön</button>
+            </div>
+            <div class="grid">
+                <label>Belge sayısı<input asp-for="Count" min="1" max="@ViewData["Limit"]" required class="form-control" /></label>
+                <label>Başlangıç değeri (seed)<input asp-for="Seed" min="-2147483648" max="2147483647" required class="form-control" /></label>
+                <label>En az kalem<input asp-for="MinItems" min="1" max="150" required class="form-control" /></label>
+                <label>En fazla kalem<input asp-for="MaxItems" min="1" max="150" required class="form-control" /></label>
+                <label>Şablon düzeni
+                    <select asp-for="Layout" class="form-select">
+                        <option value="Mixed">Karma (4 düzen)</option>
+                        <option value="Standard">Standart</option>
+                        <option value="Vertical">Dikey</option>
+                        <option value="Irregular">Düzensiz</option>
+                        <option value="MultiTable">Çok tablolu</option>
+                    </select>
+                </label>
+                <label>Belge dili
+                    <select asp-for="Language" class="form-select">
+                        <option value="Mixed">Türkçe ve İngilizce</option>
+                        <option value="Turkish">Türkçe</option>
+                        <option value="English">İngilizce</option>
+                    </select>
+                </label>
+            </div>
+            <div class="divider">
+                <h2>Belge çeşitliliği</h2>
+                <p>Her seçeneğin bir belgede uygulanma olasılığını belirleyin.</p>
+                <label class="slider">Stok kodu gürültüsü<input asp-for="Noise" type="range" min="0" max="100" /><output for="Noise"></output></label>
+                <label class="slider">Hücre birleştirme<input asp-for="Merge" type="range" min="0" max="100" /><output for="Merge"></output></label>
+                <label class="slider">Eksik başlık<input asp-for="MissingHeader" type="range" min="0" max="100" /><output for="MissingHeader"></output></label>
+            </div>
+            <details class="divider">
+                <summary>ERP kataloğu</summary>
+                <div class="grid">
+                    <label>Stok kaydı<input asp-for="StockCount" min="2" max="50000" required class="form-control" /></label>
+                    <label>Müşteri sayısı<input asp-for="CustomerCount" min="3" max="5000" required class="form-control" /></label>
+                </div>
+            </details>
+        </fieldset>
+        <div class="side">
+            <fieldset class="panel" id="split">
+                <div class="heading"><h2>Veri dağılımı</h2><span id="total"></span></div>
+                <div class="splitbar" aria-hidden="true"><i></i><i></i><i></i></div>
+                <div class="ratios">
+                    <label>Eğitim (%)<input asp-for="Train" min="0" max="100" required class="form-control" /><small></small></label>
+                    <label>Doğrulama (%)<input asp-for="Validation" min="0" max="100" required class="form-control" /><small></small></label>
+                    <label>Test (%)<input asp-for="Test" min="0" max="100" required class="form-control" /><small></small></label>
+                </div>
+                <p id="splitNote">Her müşteri ve şablon ailesi tek bir bölümde yer alır.</p>
+            </fieldset>
+            <section class="panel status" aria-label="İş durumu">
+                <div class="heading"><h2 id="jobTitle">Üretim durumu</h2><span id="state" role="status">Hazır</span></div>
+                <div class="counter"><strong id="completed">0</strong> / <span id="target"></span> çift</div>
+                <progress value="0" max="1" id="progress" aria-label="İşlenen belgeler"></progress>
+                <div class="metrics">
+                    <span>Doğrulanan<b id="valid">0</b></span>
+                    <span>Hatalı<b id="failed">0</b></span>
+                    <span>Kalan<b id="remaining"></b></span>
+                </div>
+                <p id="message">Deneme dosyaları preview_ ile başlar ve veri bölümlerinin dışında tutulur.</p>
+                <div id="links" hidden>
+                    <button type="button" class="plain" id="inspect">Hücreleri incele</button>
+                    <a id="excel">Siparişi indir</a><a id="labels">Etiketleri indir</a>
+                    <a id="manifest">Üretim kaydı</a><a id="erp">ERP kataloğu</a>
+                </div>
+                <div id="location" hidden><span>Çıktı klasörü</span><code id="path"></code></div>
+            </section>
+        </div>
+    </div>
+</form>
+<dialog id="folderPicker" class="compact" aria-labelledby="folderTitle">
+    <div class="heading">
+        <h2 id="folderTitle">Kayıt klasörünü seçin</h2>
+        <button type="button" id="dismissFolder" class="plain">Kapat</button>
+    </div>
+    <div class="folderNav">
+        <button type="button" id="drives" class="plain">Bu bilgisayar</button>
+        <button type="button" id="up" class="plain">Üst klasör</button>
+    </div>
+    <code id="currentFolder"></code>
+    <div id="subfolders" aria-live="polite"></div>
+    <div class="actions"><button type="button" class="btn primary" id="choose">Bu klasörü seç</button></div>
+</dialog>
+<dialog id="confirmation" class="compact" aria-labelledby="estimateTitle">
+    <h2 id="estimateTitle">Üretim öncesi disk alanı kontrolü</h2>
+    <p id="fileCount"></p>
+    <code id="selectedPath"></code>
+    <dl class="sizes">
+        <dt>Siparişler</dt><dd id="orderBytes"></dd>
+        <dt>Etiketler</dt><dd id="labelBytes"></dd>
+        <dt>Tahmini toplam boyut</dt><dd id="estimatedBytes"></dd>
+        <dt>Güvenlik payıyla gereken alan</dt><dd id="requiredBytes"></dd>
+        <dt>Sürücüdeki boş alan</dt><dd id="availableBytes"></dd>
+    </dl>
+    <p id="warning" role="alert"></p>
+    <div class="actions">
+        <button type="button" class="btn secondary" id="decline">Vazgeç</button>
+        <button type="button" class="btn primary" id="accept">Onayla ve başlat</button>
+    </div>
+</dialog>
+<dialog id="viewer" aria-labelledby="viewerTitle">
+    <div class="heading">
+        <h2 id="viewerTitle">Deneme belgesi</h2>
+        <button type="button" class="plain" id="close">Kapat</button>
+    </div>
+    <select id="sheet" aria-label="Çalışma sayfası" class="form-select"></select>
+    <p id="cellInfo" role="status">Etiketini görmek için dolu bir hücre seçin.</p>
+    <div class="sheetWindow"><table id="cells"></table></div>
+</dialog>
+@section Scripts {
+    <script src="~/js/generator.js" asp-append-version="true"></script>
+}

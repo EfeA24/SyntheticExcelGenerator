@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="SyntheticExcelGenerator.Tests/SyntheticExcelGenerator.Tests.csproj" />
+  <Project Path="SyntheticExcelGenerator/SyntheticExcelGenerator.csproj" />
+</Solution>
